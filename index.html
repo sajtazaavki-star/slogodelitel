@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Деление слов на слоги</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Анимация появления результата */
+        .fade-in-down {
+            animation: fadeInDown 0.3s ease-out forwards;
+        }
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center min-h-screen py-10 px-4">
+
+    <div class="w-full max-w-md bg-white rounded-xl shadow-lg overflow-hidden">
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-center">
+            <h1 class="text-2xl font-bold text-white mb-2">Слогоделитель</h1>
+            <p class="text-indigo-200 text-sm">Введите слово и нажмите Enter</p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="p-6">
+            <div class="relative">
+                <input 
+                    type="text" 
+                    id="wordInput" 
+                    class="w-full text-lg px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all placeholder-gray-400"
+                    placeholder="Напишите слово..."
+                    autocomplete="off"
+                    autofocus
+                >
+                <div class="absolute right-3 top-3 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+            </div>
+            
+            <button 
+                onclick="processWord()"
+                class="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 md:hidden"
+            >
+                Разделить
+            </button>
+        </div>
+
+        <!-- Results List -->
+        <div class="bg-gray-50 border-t border-gray-100 min-h-[300px] max-h-[500px] overflow-y-auto p-4" id="resultsContainer">
+            <div id="emptyState" class="text-center text-gray-400 mt-10">
+                <p>История пуста</p>
+                <p class="text-xs mt-1">Результаты появятся здесь</p>
+            </div>
+            <!-- Results will be injected here -->
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('wordInput');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        // Обработка нажатия Enter
+        input.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                processWord();
+            }
+        });
+
+        function processWord() {
+            const word = input.value.trim();
+            
+            if (!word) return;
+
+            // 1. Делим на слоги
+            const hyphenated = splitToSyllables(word);
+
+            // 2. Добавляем в список
+            addResult(word, hyphenated);
+
+            // 3. Очищаем поле и возвращаем фокус
+            input.value = '';
+            input.focus();
+        }
+
+        function addResult(original, hyphenated) {
+            // Убираем заглушку, если она есть
+            if (emptyState) emptyState.style.display = 'none';
+
+            const item = document.createElement('div');
+            item.className = 'fade-in-down bg-white p-3 rounded-lg shadow-sm border border-gray-200 mb-3 flex justify-between items-center';
+            
+            item.innerHTML = `
+                <div>
+                    <span class="text-2xl font-bold text-gray-800 tracking-wide">${hyphenated}</span>
+                </div>
+                <div class="text-xs text-gray-400 font-mono">
+                    ${original}
+                </div>
+            `;
+
+            // Добавляем элемент в начало списка
+            resultsContainer.insertBefore(item, resultsContainer.firstChild);
+        }
+
+        /**
+         * Алгоритм деления на слоги для русского языка.
+         * Это эвристический алгоритм, покрывающий большинство случаев "школьных" правил переноса.
+         */
+        function splitToSyllables(word) {
+            const vowels = "аеёиоуыэюяАЕЁИОУЫЭЮЯ";
+            const aux = "ьъЬЪ"; // Знаки, которые не могут начинать слог
+            const wordArr = word.split('');
+            const len = wordArr.length;
+            const syllableIndices = []; // Индексы, ПЕРЕД которыми нужно ставить дефис
+
+            // Находим все гласные
+            let vowelIndices = [];
+            for (let i = 0; i < len; i++) {
+                if (vowels.includes(wordArr[i])) {
+                    vowelIndices.push(i);
+                }
+            }
+
+            // Если гласных 0 или 1, слово не делится
+            if (vowelIndices.length <= 1) return word;
+
+            // Проходим по промежуткам между гласными
+            for (let i = 0; i < vowelIndices.length - 1; i++) {
+                const currentVowelIdx = vowelIndices[i];
+                const nextVowelIdx = vowelIndices[i+1];
+                const consonantsBetween = nextVowelIdx - currentVowelIdx - 1;
+
+                // Логика деления
+                if (consonantsBetween === 0) {
+                    // Гласная + Гласная (на-у-ка, по-эт)
+                    // Делим между ними
+                    syllableIndices.push(currentVowelIdx + 1);
+                } else if (consonantsBetween === 1) {
+                    // Гласная + Согласная + Гласная (во-да)
+                    // Делим ПЕРЕД согласной (открытый слог)
+                    syllableIndices.push(currentVowelIdx + 1);
+                } else {
+                    // Между гласными 2 и более согласных (пар-та, ко-шка, май-ка)
+                    const firstConsonantIdx = currentVowelIdx + 1;
+                    const firstConsonant = wordArr[firstConsonantIdx];
+                    
+                    // Особый случай: Й (май-ка, лей-ка) всегда примыкает к предыдущей гласной
+                    if (firstConsonant.toLowerCase() === 'й') {
+                         syllableIndices.push(firstConsonantIdx + 1);
+                    } 
+                    // Особый случай: ь/ъ знаки (бань-ка, под-ъезд)
+                    else if (aux.includes(wordArr[firstConsonantIdx + 1])) {
+                         // Если после первой согласной идет ь или ъ, делим после знака
+                         syllableIndices.push(firstConsonantIdx + 2);
+                    }
+                    else {
+                        // Стандартное правило для группы согласных (стечение):
+                        // Чаще всего деление идет после первой согласной (пар-та)
+                        // Но если идет сонорная (л, м, н, р) - правило сложнее, но для простоты
+                        // и школьного разбора часто используют правило: закрываем слог первой согласной.
+                        syllableIndices.push(firstConsonantIdx + 1);
+                    }
+                }
+            }
+
+            // Собираем слово с дефисами
+            let result = "";
+            let lastIdx = 0;
+            
+            // Фильтруем индексы, чтобы не выходили за границы и сортируем
+            syllableIndices.sort((a, b) => a - b);
+
+            for (let idx of syllableIndices) {
+                result += word.substring(lastIdx, idx) + "-";
+                lastIdx = idx;
+            }
+            result += word.substring(lastIdx);
+
+            return result;
+        }
+    </script>
+</body>
+</html>
